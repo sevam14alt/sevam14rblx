@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RetroStrap – ретро-загрузчик для Roblox</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>" />
+
+    <!-- Пиксельный шрифт -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+
+    <!-- Cloudflare Web Analytics (можно оставить или удалить) -->
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "59be4739a5914833a7bbf9fbb864821e"}'></script>
+
+    <!-- Google Identity Services -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <style>
+        /* ===== ГЛОБАЛЬНЫЙ РЕТРО-СТИЛЬ ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a1a;
+            font-family: 'Press Start 2P', monospace;
+            color: #c8f0ff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 16px 0;
+            position: relative;
+            overflow-x: hidden;
+            image-rendering: pixelated;
+        }
+
+        /* Фоновый «шум» и ретро-сетка */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background:
+                repeating-linear-gradient(0deg, rgba(255, 0, 255, 0.03) 0px, transparent 2px, transparent 4px),
+                repeating-linear-gradient(90deg, rgba(0, 255, 255, 0.03) 0px, transparent 2px, transparent 4px);
+            pointer-events: none;
+        }
+
+        /* Неоновые размытые пятна */
+        body::after {
+            content: '';
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, #ff00c8 0%, transparent 70%);
+            bottom: -200px;
+            right: -200px;
+            filter: blur(150px);
+            opacity: 0.25;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .glow-top {
+            position: fixed;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, #00e5ff 0%, transparent 70%);
+            top: -150px;
+            left: -150px;
+            filter: blur(150px);
+            opacity: 0.15;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Холст для снежинок (оставим, но можно заменить на пиксельные звёзды) */
+        #snowCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .app {
+            position: relative;
+            z-index: 2;
+            max-width: 1040px;
+            width: 100%;
+            flex: 1;
+        }
+
+        /* ===== HERO ===== */
+        .hero {
+            text-align: center;
+            padding: 48px 30px 40px;
+            border-radius: 20px;
+            background: rgba(10, 10, 30, 0.8);
+            border: 3px solid #ff00c8;
+            box-shadow: 0 0 30px rgba(255, 0, 200, 0.3), inset 0 0 30px rgba(0, 255, 255, 0.1);
+            margin-bottom: 44px;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(4px);
+        }
+        .hero::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(45deg, rgba(255, 0, 200, 0.05) 0px, rgba(255, 0, 200, 0.05) 2px, transparent 2px, transparent 8px);
+            pointer-events: none;
+        }
+
+        /* Пиксельный логотип (текстовый) */
+        .logo-pixel {
+            font-size: 4rem;
+            font-weight: 400;
+            letter-spacing: 6px;
+            color: #ff00c8;
+            text-shadow: 0 0 20px #ff00c8, 0 0 40px #ff00c8, 0 0 80px #ff00c8;
+            margin-bottom: 8px;
+            animation: flicker 3s infinite;
+        }
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; text-shadow: 0 0 30px #ff00c8, 0 0 60px #00e5ff; }
+        }
+
+        .hero-badge {
+            display: inline-block;
+            background: rgba(0, 229, 255, 0.15);
+            border: 2px solid #00e5ff;
+            color: #00e5ff;
+            font-size: 0.65rem;
+            padding: 6px 18px;
+            border-radius: 0;
+            margin-bottom: 16px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.2);
+        }
+
+        .brand-title {
+            font-size: 2.8rem;
+            font-weight: 400;
+            letter-spacing: 4px;
+            background: linear-gradient(135deg, #ff00c8, #ffaa00, #00e5ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+            margin-bottom: 8px;
+            text-shadow: none;
+            filter: drop-shadow(0 0 20px rgba(255, 0, 200, 0.5));
+        }
+
+        .brand-sub {
+            font-size: 0.85rem;
+            color: #aaccdd;
+            letter-spacing: 1px;
+            margin-bottom: 28px;
+            max-width: 540px;
+            margin-left: auto;
+            margin-right: auto;
+            line-height: 1.6;
+        }
+        .brand-sub span {
+            color: #ffaa00;
+            text-shadow: 0 0 10px #ffaa00;
+        }
+
+        .hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 40px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.8rem;
+            font-weight: 400;
+            color: #fff;
+            background: #ff00c8;
+            border: 3px solid #ffaa00;
+            text-decoration: none;
+            letter-spacing: 1px;
+            box-shadow: 0 0 30px rgba(255, 0, 200, 0.4), inset 0 -4px 0 #aa0088;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            text-transform: uppercase;
+            image-rendering: pixelated;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 50px rgba(255, 0, 200, 0.6), inset 0 -4px 0 #aa0088;
+            background: #ff44dd;
+        }
+        .btn-primary:active {
+            transform: translateY(2px);
+            box-shadow: 0 0 20px rgba(255, 0, 200, 0.2), inset 0 4px 0 #aa0088;
+        }
+
+        .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: transparent;
+            color: #00e5ff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.7rem;
+            padding: 16px 32px;
+            border: 3px solid #00e5ff;
+            text-decoration: none;
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.2), inset 0 -4px 0 #0088aa;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .btn-secondary:hover {
+            background: rgba(0, 229, 255, 0.1);
+            transform: translateY(-2px);
+            box-shadow: 0 0 40px rgba(0, 229, 255, 0.4), inset 0 -4px 0 #0088aa;
+        }
+
+        .version-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid #ffaa00;
+            padding: 8px 20px 8px 16px;
+            font-size: 0.6rem;
+            color: #ffaa00;
+            margin-top: 24px;
+            position: relative;
+            z-index: 1;
+            box-shadow: 0 0 20px rgba(255, 170, 0, 0.15);
+        }
+        .version-chip .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 0;
+            background: #ffaa00;
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Google Login */
+        .google-login-row {
+            margin-top: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            z-index: 1;
+        }
+        .user-profile {
+            display: none;
+            align-items: center;
+            gap: 16px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 18px 8px 8px;
+            border: 2px solid #ffaa00;
+            backdrop-filter: blur(4px);
+        }
+        .user-profile.show {
+            display: flex;
+        }
+        .user-profile img {
+            width: 40px;
+            height: 40px;
+            border: 2px solid #ff00c8;
+            image-rendering: pixelated;
+        }
+        .user-profile .info .name {
+            font-size: 0.7rem;
+            color: #c8f0ff;
+        }
+        .user-profile .info .email {
+            font-size: 0.5rem;
+            color: #88aacc;
+        }
+        .user-profile .btn-logout {
+            background: rgba(255, 0, 200, 0.2);
+            border: 2px solid #ff00c8;
+            color: #ff00c8;
+            padding: 6px 16px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.6rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .user-profile .btn-logout:hover {
+            background: #ff00c8;
+            color: #000;
+        }
+
+        /* ===== СЕКЦИИ ===== */
+        .section-title {
+            font-size: 1.2rem;
+            font-weight: 400;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            color: #ffaa00;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .section-title .accent-line {
+            flex: 1;
+            height: 4px;
+            background: repeating-linear-gradient(90deg, #ff00c8, #ffaa00, #00e5ff, #ff00c8);
+            background-size: 200% 100%;
+            animation: rainbow 4s linear infinite;
+        }
+        @keyframes rainbow {
+            0% { background-position: 0% 0%; }
+            100% { background-position: 200% 0%; }
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 18px;
+            margin-bottom: 44px;
+        }
+        .feature-card {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid #00e5ff;
+            padding: 24px 18px 20px;
+            transition: border-color 0.2s, transform 0.1s;
+            backdrop-filter: blur(4px);
+            text-align: left;
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.05);
+        }
+        .feature-card:hover {
+            border-color: #ff00c8;
+            transform: translateY(-4px);
+            box-shadow: 0 0 40px rgba(255, 0, 200, 0.15);
+        }
+        .feature-card .emoji {
+            font-size: 2.2rem;
+            display: block;
+            margin-bottom: 10px;
+            filter: drop-shadow(0 0 10px currentColor);
+        }
+        .feature-card h4 {
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: #ffaa00;
+            margin-bottom: 6px;
+            letter-spacing: 1px;
+        }
+        .feature-card p {
+            font-size: 0.65rem;
+            color: #88aacc;
+            line-height: 1.6;
+        }
+
+        .content-section {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid #ffaa00;
+            padding: 32px 30px;
+            margin-bottom: 44px;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 0 30px rgba(255, 170, 0, 0.05);
+        }
+        .content-section h2 {
+            font-size: 1.4rem;
+            font-weight: 400;
+            margin-bottom: 16px;
+            color: #ff00c8;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .content-section h3 {
+            font-size: 1rem;
+            font-weight: 400;
+            color: #00e5ff;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+        .content-section p {
+            font-size: 0.75rem;
+            line-height: 1.8;
+            color: #b0d0e0;
+            margin-bottom: 14px;
+        }
+        .content-section ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        .content-section ul li {
+            padding-left: 24px;
+            position: relative;
+            margin-bottom: 8px;
+            font-size: 0.75rem;
+            color: #b0d0e0;
+            line-height: 1.6;
+        }
+        .content-section ul li::before {
+            content: "►";
+            position: absolute;
+            left: 0;
+            color: #ffaa00;
+        }
+        .content-section a {
+            color: #ffaa00;
+            text-decoration: none;
+            border-bottom: 2px dotted #ffaa00;
+        }
+        .content-section a:hover {
+            color: #ff00c8;
+            border-bottom-color: #ff00c8;
+        }
+
+        .download-card {
+            background: rgba(0, 0, 0, 0.5);
+            border: 3px solid #ff00c8;
+            padding: 36px 32px 32px;
+            margin-bottom: 44px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            box-shadow: 0 0 40px rgba(255, 0, 200, 0.1);
+            backdrop-filter: blur(4px);
+        }
+        .download-info .label {
+            font-size: 0.55rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #88aacc;
+        }
+        .download-info h2 {
+            font-size: 1.8rem;
+            font-weight: 400;
+            margin: 4px 0 2px;
+            background: linear-gradient(135deg, #ffaa00, #ff00c8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 3px;
+        }
+        .download-info .sub {
+            font-size: 0.7rem;
+            color: #88aacc;
+        }
+        .download-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .btn-download {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            background: #ffaa00;
+            color: #000;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.7rem;
+            padding: 14px 34px;
+            border: 3px solid #ff00c8;
+            text-decoration: none;
+            box-shadow: 0 0 30px rgba(255, 170, 0, 0.3), inset 0 -4px 0 #cc8800;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .btn-download:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 50px rgba(255, 170, 0, 0.5), inset 0 -4px 0 #cc8800;
+        }
+        .btn-ghost {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: transparent;
+            color: #00e5ff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.6rem;
+            padding: 14px 24px;
+            border: 2px solid #00e5ff;
+            text-decoration: none;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .btn-ghost:hover {
+            background: rgba(0, 229, 255, 0.1);
+            color: #ffaa00;
+            border-color: #ffaa00;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 28px 0 18px;
+            border-top: 2px solid rgba(255, 0, 200, 0.2);
+            margin-top: 8px;
+            color: #6688aa;
+            font-size: 0.55rem;
+            letter-spacing: 1px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 4px 12px;
+        }
+        .footer a {
+            color: #88aacc;
+            text-decoration: none;
+            border-bottom: 1px dotted #88aacc;
+        }
+        .footer a:hover {
+            color: #ffaa00;
+            border-bottom-color: #ffaa00;
+        }
+        .footer .sep {
+            opacity: 0.3;
+        }
+
+        /* ===== АДАПТИВ ===== */
+        @media (max-width: 768px) {
+            .hero { padding: 32px 20px 28px; }
+            .brand-title { font-size: 2rem; }
+            .logo-pixel { font-size: 2.8rem; }
+            .features-grid { grid-template-columns: 1fr 1fr; gap: 14px; }
+            .download-card { flex-direction: column; align-items: stretch; text-align: center; }
+            .download-actions { justify-content: center; }
+            .btn-primary, .btn-secondary { font-size: 0.7rem; padding: 12px 24px; }
+            .btn-download, .btn-ghost { font-size: 0.6rem; padding: 12px 20px; }
+            .footer { font-size: 0.5rem; gap: 2px 10px; }
+            .user-profile { flex-wrap: wrap; justify-content: center; }
+            .user-profile .info { align-items: center; }
+        }
+        @media (max-width: 480px) {
+            .hero { padding: 24px 12px 20px; }
+            .brand-title { font-size: 1.6rem; }
+            .logo-pixel { font-size: 2rem; }
+            .features-grid { grid-template-columns: 1fr; gap: 12px; }
+            .hero-actions { flex-direction: column; align-items: center; }
+            .btn-primary, .btn-secondary { width: 100%; justify-content: center; }
+            .download-actions { flex-direction: column; width: 100%; }
+            .download-actions a { width: 100%; justify-content: center; }
+            .section-title { font-size: 1rem; }
+            .feature-card { text-align: center; }
+            .version-chip { font-size: 0.5rem; padding: 6px 14px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Фоновые неоновые блики -->
+    <div class="glow-top"></div>
+
+    <canvas id="snowCanvas"></canvas>
+
+    <div class="app">
+
+        <!-- HERO -->
+        <header class="hero">
+            <div class="logo-pixel">🕹️</div>
+            <div class="hero-badge">✦ RETROSTRAP ✦</div>
+            <div class="brand-title">RetroStrap</div>
+            <p class="brand-sub">
+                Roblox Mod Loader · <span>Fast Flags</span> · Open Source<br>
+                <span style="font-size:0.6rem; color:#88aacc;">(ретро-версия)</span>
+            </p>
+            <div class="hero-actions">
+                <a href="retrostrap.exe" class="btn-primary" download="retrostrap.exe">
+                    <span>⬇ СКАЧАТЬ</span>
+                </a>
+                <a href="https://github.com/RetroStrap" class="btn-secondary" target="_blank">
+                    <span>GitHub</span>
+                </a>
+            </div>
+
+            <!-- Google Login -->
+            <div class="google-login-row">
+                <div id="google-login-container"></div>
+                <div id="user-profile" class="user-profile">
+                    <img id="user-avatar" src="" alt="Avatar" />
+                    <div class="info">
+                        <span class="name" id="user-name"></span>
+                        <span class="email" id="user-email"></span>
+                    </div>
+                    <button class="btn-logout" id="logout-btn">Выйти</button>
+                </div>
+            </div>
+
+            <div class="version-chip">
+                <span class="dot"></span>
+                · v2.0 · ретро-релиз
+            </div>
+        </header>
+
+        <!-- Рекламный блок (можно убрать) -->
+        <div style="margin-bottom:44px; text-align:center; min-height:90px; background:rgba(0,0,0,0.3); border:2px dashed rgba(255,170,0,0.2); padding:10px;">
+            <span style="font-size:0.5rem; color:#6688aa;">[ Рекламное место ]</span>
+        </div>
+
+        <div class="section-title">
+            <span>Ключевые возможности</span>
+            <span class="accent-line"></span>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card">
+                <span class="emoji">⚡</span>
+                <h4>Fast Flags</h4>
+                <p>Управляйте скрытыми настройками Roblox как в старые добрые времена.</p>
+            </div>
+            <div class="feature-card">
+                <span class="emoji">🧩</span>
+                <h4>Моды</h4>
+                <p>Загружайте пользовательские скрипты и моды прямо в клиент.</p>
+            </div>
+            <div class="feature-card">
+                <span class="emoji">🔌</span>
+                <h4>Автозагрузка</h4>
+                <p>Моды стартуют вместе с игрой — никаких лишних кликов.</p>
+            </div>
+            <div class="feature-card">
+                <span class="emoji">🌐</span>
+                <h4>Открытый код</h4>
+                <p>Полностью прозрачный проект, развиваемый сообществом.</p>
+            </div>
+        </div>
+
+        <div class="content-section">
+            <h2>О проекте RetroStrap</h2>
+            <p><strong>RetroStrap</strong> — это ностальгический загрузчик модов и инструмент для управления Fast Flags в Roblox. Мы вдохновлялись эстетикой 80‑х и 90‑х, чтобы сделать процесс моддинга не только полезным, но и стильным.</p>
+            <p>С помощью RetroStrap вы можете:</p>
+            <ul>
+                <li>Включать экспериментальные флаги Roblox (улучшенная графика, физика, отладка).</li>
+                <li>Загружать и применять моды на Lua без риска для аккаунта (при соблюдении правил).</li>
+                <li>Автоматизировать запуск — настройте один раз и наслаждайтесь.</li>
+            </ul>
+            <p>Исходный код доступен на GitHub — приходите, форкайте, улучшайте!</p>
+            <h3>Почему Fast Flags?</h3>
+            <p>Fast Flags — это внутренние переключатели Roblox, которые открывают доступ к новым функциям до официального релиза. RetroStrap даёт вам возможность опробовать их в ретро-стиле.</p>
+            <h3>Безопасность и этика</h3>
+            <p>Мы соблюдаем правила Roblox. RetroStrap предназначен для легального использования. Все моды должны быть проверены и не нарушать авторские права.</p>
+        </div>
+
+        <div style="margin-bottom:44px; text-align:center; min-height:90px; background:rgba(0,0,0,0.3); border:2px dashed rgba(0,229,255,0.2); padding:10px;">
+            <span style="font-size:0.5rem; color:#6688aa;">[ Рекламное место ]</span>
+        </div>
+
+        <div class="content-section">
+            <h2>Как установить и использовать</h2>
+            <p>Установка RetroStrap занимает пару минут:</p>
+            <ul>
+                <li><strong>Шаг 1.</strong> Скачайте последний релиз с <a href="https://github.com/RetroStrap/RetroStrap-ROBLOX/releases" target="_blank">GitHub</a>.</li>
+                <li><strong>Шаг 2.</strong> Запустите файл. Если система запросит разрешение — подтвердите.</li>
+                <li><strong>Шаг 3.</strong> Выберите нужные Fast Flags и моды.</li>
+                <li><strong>Шаг 4.</strong> Нажмите «Применить» и запустите Roblox.</li>
+            </ul>
+            <p>Подробности — в <a href="https://github.com/RetroStrap" target="_blank">репозитории</a>.</p>
+            <h3>Часто задаваемые вопросы</h3>
+            <p><strong>Может ли использование RetroStrap привести к бану?</strong><br>
+            Мы разрабатываем инструмент с учётом политики Roblox, но любой сторонний мод всегда связан с риском. Используйте на свой страх и риск.</p>
+            <p><strong>Поддерживает ли RetroStrap все версии Roblox?</strong><br>
+            Мы стараемся обновляться вслед за Roblox. О проблемах сообщайте в Issues.</p>
+            <p><strong>Можно ли использовать коммерчески?</strong><br>
+            Проект распространяется под лицензией MIT — можно использовать в любых целях с указанием авторства.</p>
+        </div>
+
+        <div class="download-card">
+            <div class="download-info">
+                <span class="label">⬇  ПОСЛЕДНИЙ РЕЛИЗ</span>
+                <h2>RetroStrap</h2>
+                <span class="sub">Roblox Mod Loader · Fast Flags · Open Source</span>
+            </div>
+            <div class="download-actions">
+                <a href="retrostrap.exe" class="btn-download" download="retrostrap.exe">
+                    ⬇ СКАЧАТЬ
+                </a>
+                <a href="https://github.com/RetroStrap/RetroStrap-ROBLOX/releases" class="btn-ghost" target="_blank">
+                    Все релизы →
+                </a>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <span>RetroStrap</span>
+            <span class="sep">·</span>
+            <span>Open source</span>
+            <span class="sep">·</span>
+            <a href="https://github.com/RetroStrap/RetroStrap-ROBLOX" target="_blank">GitHub</a>
+            <span class="sep">·</span>
+            <span>Не аффилированы с Roblox Corp</span>
+            <span class="sep">·</span>
+            <a href="#" style="color:#ffaa00;">Политика конфиденциальности</a>
+        </footer>
+
+    </div>
+
+    <!-- ===== CANVAS (снежинки, можно заменить на звёзды) ===== -->
+    <script>
+        (function() {
+            const canvas = document.getElementById('snowCanvas');
+            const ctx = canvas.getContext('2d');
+            let width, height;
+            function resize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            // Пиксельные звёздочки вместо снежинок
+            const emoji = '✦';
+            let particles = [];
+            const COUNT = 120;
+            const MIN_SIZE = 12;
+            const MAX_SIZE = 28;
+
+            function createParticles() {
+                particles = [];
+                for (let i = 0; i < COUNT; i++) {
+                    const size = Math.floor(Math.random() * (MAX_SIZE - MIN_SIZE) + MIN_SIZE);
+                    particles.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height - height,
+                        size: size,
+                        speed: Math.random() * 0.8 + 0.2,
+                        opacity: Math.random() * 0.5 + 0.2,
+                        drift: (Math.random() - 0.5) * 0.2,
+                    });
+                }
+            }
+
+            function update() {
+                for (let p of particles) {
+                    p.y += p.speed;
+                    p.x += p.drift + Math.sin(p.y * 0.003) * 0.2;
+                    if (p.y > height + p.size) { p.y = -p.size; p.x = Math.random() * width; }
+                    if (p.x < -p.size) p.x = width + p.size;
+                    if (p.x > width + p.size) p.x = -p.size;
+                }
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, width, height);
+                for (let p of particles) {
+                    ctx.save();
+                    ctx.globalAlpha = p.opacity;
+                    ctx.font = `${p.size}px 'Press Start 2P', monospace`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#ffaa00';
+                    ctx.shadowColor = 'rgba(255, 170, 0, 0.4)';
+                    ctx.shadowBlur = 15;
+                    ctx.fillText('✦', p.x, p.y);
+                    ctx.restore();
+                }
+            }
+
+            function animate() {
+                update();
+                draw();
+                requestAnimationFrame(animate);
+            }
+
+            createParticles();
+            animate();
+            window.addEventListener('resize', function() { resize(); createParticles(); });
+        })();
+    </script>
+
+    <!-- ===== GOOGLE LOGIN (ТОТ ЖЕ, ЧТО БЫЛ) ===== -->
+    <script>
+        (function() {
+            const CLIENT_ID = '501784141006-uqn6co7tg89quu3ocnbp5nqa05jj7grr.apps.googleusercontent.com';
+
+            const container = document.getElementById('google-login-container');
+            const profile = document.getElementById('user-profile');
+            const avatar = document.getElementById('user-avatar');
+            const nameEl = document.getElementById('user-name');
+            const emailEl = document.getElementById('user-email');
+            const logoutBtn = document.getElementById('logout-btn');
+
+            const STORAGE_KEY = 'retrostrap_user';
+
+            function showUser(data) {
+                avatar.src = data.picture || '';
+                nameEl.textContent = data.name || 'Пользователь';
+                emailEl.textContent = data.email || '';
+                profile.classList.add('show');
+                container.style.display = 'none';
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            }
+
+            function hideUser() {
+                profile.classList.remove('show');
+                container.style.display = 'block';
+                localStorage.removeItem(STORAGE_KEY);
+                if (window.google && google.accounts) {
+                    google.accounts.id.disableAutoSelect();
+                }
+            }
+
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    const data = JSON.parse(stored);
+                    if (data && data.name && data.email) {
+                        showUser(data);
+                    }
+                }
+            } catch (e) {}
+
+            function handleCredentialResponse(response) {
+                try {
+                    const payload = JSON.parse(atob(response.credential.split('.')[1]));
+                    showUser({
+                        name: payload.name,
+                        email: payload.email,
+                        picture: payload.picture,
+                    });
+                } catch (e) {
+                    console.error('Ошибка декодирования токена', e);
+                }
+            }
+
+            function initGoogle() {
+                if (typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
+                    setTimeout(initGoogle, 200);
+                    return;
+                }
+
+                google.accounts.id.initialize({
+                    client_id: CLIENT_ID,
+                    callback: handleCredentialResponse,
+                    cancel_on_tap_outside: false,
+                });
+
+                if (!profile.classList.contains('show')) {
+                    container.style.display = 'block';
+                    google.accounts.id.renderButton(
+                        container,
+                        {
+                            type: 'standard',
+                            theme: 'outline',
+                            size: 'large',
+                            text: 'signin_with',
+                            shape: 'pill',
+                            logo_alignment: 'left',
+                            width: 240,
+                        }
+                    );
+                } else {
+                    container.style.display = 'none';
+                }
+            }
+
+            if (document.readyState === 'complete') {
+                initGoogle();
+            } else {
+                window.addEventListener('load', initGoogle);
+            }
+
+            logoutBtn.addEventListener('click', function() {
+                if (confirm('Вы уверены, что хотите выйти?')) {
+                    hideUser();
+                    if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
+                        container.style.display = 'block';
+                        google.accounts.id.renderButton(
+                            container,
+                            {
+                                type: 'standard',
+                                theme: 'outline',
+                                size: 'large',
+                                text: 'signin_with',
+                                shape: 'pill',
+                                logo_alignment: 'left',
+                                width: 240,
+                            }
+                        );
+                    }
+                }
+            });
+
+            console.log('RetroStrap: Google Login готов.');
+        })();
+    </script>
+
+</body>
+</html>
